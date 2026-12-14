@@ -1366,16 +1366,6 @@ buildLevel(currentLevel);
 // BACKGROUND PARTICLES
 // =====================================================
 
-const particles=Array.from(
-  {length:130},
-  (_,i)=>({
-    x:(i*173)%WORLD_WIDTH,
-    y:(i*97)%H,
-    size:1+(i%3),
-    speed:.12+(i%5)*.035,
-    phase:i*1.7
-  })
-);
 
 
 // =====================================================
