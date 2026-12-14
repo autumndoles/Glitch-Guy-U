@@ -7,7 +7,6 @@ const { Server } = require("socket.io");
 
 const app = express();
 const server = http.createServer(app);
-
 const io = new Server(server, {
   pingInterval: 25000,
   pingTimeout: 20000
@@ -16,14 +15,29 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 10000;
 const MAX_PLAYERS = 8;
 const TOTAL_SHARDS = 80;
+const MAX_LEVELS = 10;
 const WORLD_WIDTH = 10000;
+
+const LEVEL_NAMES = [
+  "BROKEN CIRCUIT",
+  "NEON OVERLOAD",
+  "DATA CATACOMBS",
+  "STATIC SKYLINE",
+  "GLITCH HIGHWAY",
+  "PIXEL GRAVEYARD",
+  "CYBER RUINS",
+  "ERROR FIELDS",
+  "CORE REACTOR",
+  "THE FINAL CACHE"
+];
 
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/healthz", (req, res) => {
   res.json({
     ok: true,
-    service: "glitch-guy-online"
+    service: "glitch-guy-online",
+    version: "0.6.0"
   });
 });
 
@@ -42,15 +56,13 @@ const PLAYER_COLORS = [
 
 function makeRoomCode() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
   let code;
 
   do {
     code = "";
 
     for (let i = 0; i < 5; i++) {
-      const index = crypto.randomInt(0, alphabet.length);
-      code += alphabet[index];
+      code += alphabet[crypto.randomInt(0, alphabet.length)];
     }
 
   } while (rooms.has(code));
@@ -69,11 +81,73 @@ function cleanName(value) {
 
 function getRoom(socket) {
   const code = socket.data.roomCode;
-
-  if (!code) return null;
-
-  return rooms.get(code) || null;
+  return code ? rooms.get(code) || null : null;
 }
+
+
+// =====================================================
+// SHARD POSITION VALIDATION
+// =====================================================
+
+function getShardPosition(shardId) {
+  const mainX = [130, 490, 750, 900];
+  const mainY = [416, 362, 342, 377];
+
+  const skyX = [65, 275, 430, 475];
+  const skyY = [252, 207, 252, 252];
+
+  if (shardId < 40) {
+    const zone = Math.floor(shardId / 4);
+    const index = shardId % 4;
+
+    return {
+      x: zone * 1000 + mainX[index],
+      y: mainY[index]
+    };
+  }
+
+  const altId = shardId - 40;
+
+  const zone = Math.floor(altId / 4);
+  const index = altId % 4;
+
+  return {
+    x: 5000 + zone * 500 + skyX[index],
+    y: skyY[index]
+  };
+}
+
+
+// =====================================================
+// ROOM DATA
+// =====================================================
+
+function getPlayerList(room) {
+  return Array.from(room.players.values());
+}
+
+function snapshot(room) {
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    level: room.level,
+    levelName: LEVEL_NAMES[room.level - 1],
+    players: getPlayerList(room),
+    collected: Array.from(room.collected),
+    startedAt: room.startedAt,
+    finishedAt: room.finishedAt,
+    serverNow: Date.now()
+  };
+}
+
+function broadcastPlayers(room) {
+  io.to(room.code).emit("room:players", snapshot(room));
+}
+
+
+// =====================================================
+// PLAYER MANAGEMENT
+// =====================================================
 
 function addPlayer(room, socket, name) {
   const index = room.players.size;
@@ -97,25 +171,41 @@ function addPlayer(room, socket, name) {
   return player;
 }
 
-function getPlayerList(room) {
-  return Array.from(room.players.values());
-}
 
-function snapshot(room) {
-  return {
-    code: room.code,
-    hostId: room.hostId,
-    players: getPlayerList(room),
-    collected: Array.from(room.collected),
+// =====================================================
+// START OR RESTART A LEVEL
+// =====================================================
+
+function startRoomRun(room) {
+  room.collected = new Set();
+  room.finishedAt = null;
+  room.startedAt = Date.now();
+
+  let index = 0;
+
+  for (const player of room.players.values()) {
+    player.x = 70 + index * 38;
+    player.y = 379;
+    player.facing = 1;
+    player.grounded = true;
+
+    index++;
+  }
+
+  io.to(room.code).emit("run:started", {
+    level: room.level,
+    levelName: LEVEL_NAMES[room.level - 1],
     startedAt: room.startedAt,
-    finishedAt: room.finishedAt,
-    serverNow: Date.now()
-  };
+    serverNow: Date.now(),
+    players: getPlayerList(room),
+    collected: []
+  });
 }
 
-function broadcastPlayers(room) {
-  io.to(room.code).emit("room:players", snapshot(room));
-}
+
+// =====================================================
+// LEAVE ROOM
+// =====================================================
 
 function leaveRoom(socket) {
   const code = socket.data.roomCode;
@@ -133,10 +223,11 @@ function leaveRoom(socket) {
 
   if (room.players.size === 0) {
     rooms.delete(code);
+    console.log("Room closed:", code);
     return;
   }
 
-  // Transfer host privileges if the host leaves.
+  // Transfer host privileges if necessary.
   if (room.hostId === socket.id) {
     room.hostId = room.players.keys().next().value;
   }
@@ -174,6 +265,7 @@ io.on("connection", (socket) => {
       hostId: socket.id,
       players: new Map(),
       collected: new Set(),
+      level: 1,
       startedAt: null,
       finishedAt: null
     };
@@ -262,7 +354,7 @@ io.on("connection", (socket) => {
 
 
   // ---------------------------------------------------
-  // START SHARED RUN
+  // START OR RESTART CURRENT LEVEL
   // ---------------------------------------------------
 
   socket.on("run:start", (data, callback) => {
@@ -283,49 +375,70 @@ io.on("connection", (socket) => {
       });
     }
 
-    if (
-      room.startedAt !== null &&
-      room.finishedAt === null
-    ) {
-      return callback?.({
-        ok: false,
-        message: "The run is already in progress."
-      });
-    }
+    // The host can restart the current level at any time.
 
-    room.collected = new Set();
-
-    room.finishedAt = null;
-    room.startedAt = Date.now();
-
-    // Put players together at the starting area.
-    let index = 0;
-
-    for (const player of room.players.values()) {
-
-      player.x = 70 + index * 38;
-      player.y = 379;
-      player.facing = 1;
-      player.grounded = true;
-
-      index++;
-
-    }
-
-    const startedAt = room.startedAt;
-
-    io.to(room.code).emit("run:started", {
-      startedAt,
-      serverNow: Date.now(),
-      players: getPlayerList(room),
-      collected: []
-    });
+    startRoomRun(room);
 
     callback?.({
       ok: true
     });
 
-    console.log("Run started:", room.code);
+    console.log(`Level ${room.level} started:`, room.code);
+
+  });
+
+
+  // ---------------------------------------------------
+  // ADVANCE TO NEXT LEVEL
+  // ---------------------------------------------------
+
+  socket.on("level:next", (data, callback) => {
+
+    const room = getRoom(socket);
+
+    if (!room) {
+      return callback?.({
+        ok: false,
+        message: "You are not in a room."
+      });
+    }
+
+    if (room.hostId !== socket.id) {
+      return callback?.({
+        ok: false,
+        message: "Only the room host can advance the level."
+      });
+    }
+
+    if (room.finishedAt === null) {
+      return callback?.({
+        ok: false,
+        message: "Finish the current level first."
+      });
+    }
+
+    if (room.level >= MAX_LEVELS) {
+      return callback?.({
+        ok: false,
+        message: "The campaign is already complete."
+      });
+    }
+
+    room.level++;
+
+    // This resets the shared collection and starts
+    // the next level for every player in the room.
+
+    startRoomRun(room);
+
+    callback?.({
+      ok: true,
+      level: room.level
+    });
+
+    console.log(
+      `Room ${room.code} advanced to level ${room.level}`
+    );
 
   });
 
@@ -338,12 +451,7 @@ io.on("connection", (socket) => {
 
     const room = getRoom(socket);
 
-    if (!room) return;
-
-    if (
-      room.startedAt === null ||
-      room.finishedAt !== null
-    ) {
+    if (!room || room.startedAt === null || room.finishedAt !== null) {
       return;
     }
 
@@ -371,7 +479,6 @@ io.on("connection", (socket) => {
     player.facing = data.facing === -1 ? -1 : 1;
     player.grounded = Boolean(data.grounded);
 
-    // Do not send a movement update back to its sender.
     socket.to(room.code).volatile.emit("player:moved", {
       id: socket.id,
       x: player.x,
@@ -398,10 +505,7 @@ io.on("connection", (socket) => {
       });
     }
 
-    if (
-      room.startedAt === null ||
-      room.finishedAt !== null
-    ) {
+    if (room.startedAt === null || room.finishedAt !== null) {
       return callback?.({
         ok: false,
         message: "The run is not active."
@@ -428,6 +532,29 @@ io.on("connection", (socket) => {
       });
     }
 
+    // Basic proximity validation.
+
+    const player = room.players.get(socket.id);
+
+    if (!player) {
+      return callback?.({
+        ok: false,
+        message: "Player not found."
+      });
+    }
+
+    const shard = getShardPosition(shardId);
+
+    const dx = player.x + 17 - shard.x;
+    const dy = player.y + 38 - shard.y;
+
+    if (Math.hypot(dx, dy) > 75) {
+      return callback?.({
+        ok: false,
+        message: "Too far away from that shard."
+      });
+    }
+
     room.collected.add(shardId);
 
     const count = room.collected.size;
@@ -443,7 +570,8 @@ io.on("connection", (socket) => {
       count
     });
 
-    // Finish the shared speedrun when all 80 are collected.
+    // Finish the level at 80/80.
+
     if (count >= TOTAL_SHARDS) {
 
       room.finishedAt = Date.now();
@@ -452,14 +580,16 @@ io.on("connection", (socket) => {
         (room.finishedAt - room.startedAt) / 1000;
 
       io.to(room.code).emit("run:finished", {
+        level: room.level,
+        levelName: LEVEL_NAMES[room.level - 1],
+        finalLevel: room.level === MAX_LEVELS,
         elapsed,
         finishedAt: room.finishedAt,
-        serverNow: Date.now(),
-        deaths: null
+        serverNow: Date.now()
       });
 
       console.log(
-        "Run finished:",
+        `Level ${room.level} finished:`,
         room.code,
         elapsed.toFixed(2) + " seconds"
       );
@@ -485,11 +615,9 @@ io.on("connection", (socket) => {
 
 
 // =====================================================
-// SERVER STARTUP
+// START SERVER
 // =====================================================
 
 server.listen(PORT, "0.0.0.0", () => {
-
-  console.log(`Glitch Guy Online running on port ${PORT}`);
-
+  console.log(`Glitch Guy Online v0.6.0 running on port ${PORT}`);
 });
