@@ -1,0 +1,243 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLITCH GUY ONLINE</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+
+<main class="cabinet">
+
+<header class="topbar">
+  <div class="brand">
+    CORENET <span>//</span> GLITCH GUY
+  </div>
+
+  <div class="status" id="connectionStatus">
+    CONNECTING...
+  </div>
+</header>
+
+<section class="gameframe">
+
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div class="hud hidden" id="hud">
+
+    <div class="chip">
+      SHARDS <b id="shardCount">0 / 80</b>
+    </div>
+
+    <div class="chip timer">
+      TIME <b id="timeDisplay">00:00.00</b>
+    </div>
+
+    <div class="chip">
+      BEST <b id="bestDisplay">--:--.--</b>
+    </div>
+
+    <div class="chip">
+      ROOM <b id="roomCodeHud">-----</b>
+    </div>
+
+    <div class="chip">
+      PLAYERS <b id="playerCount">1 / 8</b>
+    </div>
+
+    <div class="chip">
+      ROUTE <b id="routeName">A</b>
+    </div>
+
+    <div class="chip">
+      AREA <b id="areaName">BROKEN CIRCUIT</b>
+    </div>
+
+    <div class="chip">
+      CHECKPOINT <b id="checkpointStatus">START</b>
+    </div>
+
+    <div class="chip">
+      REBOOTS <b id="deathCount">0</b>
+    </div>
+
+  </div>
+
+
+  <!-- MULTIPLAYER LOBBY -->
+
+  <div class="lobby-overlay" id="lobbyOverlay">
+
+    <!-- CREATE OR JOIN -->
+
+    <div class="panel" id="connectPanel">
+
+      <div class="eyebrow">
+        CORENET MULTIPLAYER NETWORK
+      </div>
+
+      <h1>GLITCH GUY<br>ONLINE</h1>
+
+      <p>
+        Collect 80 data shards with your friends.
+        Create a room or join an existing room using
+        its five-character code.
+      </p>
+
+      <label for="playerName">
+        PLAYER NAME
+      </label>
+
+      <input
+        id="playerName"
+        type="text"
+        maxlength="16"
+        placeholder="Enter your name"
+        value="Glitch Guy"
+      >
+
+      <button class="primary full" id="createRoomButton">
+        CREATE ROOM
+      </button>
+
+      <div class="separator">
+        OR JOIN AN EXISTING ROOM
+      </div>
+
+      <div class="join-row">
+
+        <input
+          id="roomCodeInput"
+          type="text"
+          maxlength="5"
+          placeholder="ROOM CODE"
+          autocomplete="off"
+        >
+
+        <button class="secondary" id="joinRoomButton">
+          JOIN
+        </button>
+
+      </div>
+
+      <p class="status-message" id="lobbyStatus">
+        Connecting to the multiplayer server...
+      </p>
+
+    </div>
+
+
+    <!-- WAITING ROOM -->
+
+    <div class="panel hidden" id="waitingPanel">
+
+      <div class="eyebrow">
+        MULTIPLAYER SESSION
+      </div>
+
+      <h1>ROOM<br><span id="roomCodeDisplay">-----</span></h1>
+
+      <p>
+        Share this code with your friends.
+        The room host can start the run when everyone is ready.
+      </p>
+
+      <div class="player-list-header">
+        CONNECTED PLAYERS
+      </div>
+
+      <ul id="playerList" class="player-list"></ul>
+
+      <p class="status-message" id="waitingStatus">
+        Waiting for players...
+      </p>
+
+      <button class="primary full" id="startRunButton">
+        START RUN
+      </button>
+
+      <button class="secondary full" id="leaveRoomButton">
+        LEAVE ROOM
+      </button>
+
+    </div>
+
+  </div>
+
+
+  <!-- GAME COMPLETION -->
+
+  <div class="overlay hidden" id="gameOverlay">
+
+    <div class="panel">
+
+      <div class="eyebrow">
+        DATA RECOVERY COMPLETE
+      </div>
+
+      <h1>ALL DATA<br>RECOVERED</h1>
+
+      <p id="completionText">
+        All 80 data shards have been collected!
+      </p>
+
+      <button class="primary full" id="gameAgainButton">
+        RUN IT BACK
+      </button>
+
+      <button class="secondary full" id="gameLeaveButton">
+        LEAVE ROOM
+      </button>
+
+    </div>
+
+  </div>
+
+</section>
+
+
+<!-- TOUCH CONTROLS -->
+
+<nav class="mobile-controls">
+
+  <button data-key="ArrowLeft">
+    ◀ LEFT
+  </button>
+
+  <button data-key="Space">
+    JUMP ▲
+  </button>
+
+  <button data-key="ArrowRight">
+    RIGHT ▶
+  </button>
+
+</nav>
+
+
+<footer class="underbar">
+
+  <span>
+    <strong>MOVE</strong> A/D or arrows
+    &nbsp;
+    <strong>JUMP</strong> SPACE / W / ↑
+  </span>
+
+  <span>
+    <strong>R</strong> RESTART
+    &nbsp; // &nbsp;
+    ONLINE CO-OP
+  </span>
+
+</footer>
+
+</main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/game.js"></script>
+
+</body>
+</html>
