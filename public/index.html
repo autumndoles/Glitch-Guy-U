@@ -7,19 +7,12 @@
 <title>GLITCH GUY ONLINE</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-
 <body>
-
 <main class="cabinet">
 
 <header class="topbar">
-  <div class="brand">
-    CORENET <span>//</span> GLITCH GUY
-  </div>
-
-  <div class="status" id="connectionStatus">
-    CONNECTING...
-  </div>
+  <div class="brand">CORENET <span>//</span> GLITCH GUY</div>
+  <div class="status" id="connectionStatus">CONNECTING...</div>
 </header>
 
 <section class="gameframe">
@@ -27,6 +20,14 @@
   <canvas id="game" width="960" height="540"></canvas>
 
   <div class="hud hidden" id="hud">
+
+    <div class="chip">
+      LEVEL <b id="levelDisplay">01 / 10</b>
+    </div>
+
+    <div class="chip level-title">
+      <b id="levelNameDisplay">BROKEN CIRCUIT</b>
+    </div>
 
     <div class="chip">
       SHARDS <b id="shardCount">0 / 80</b>
@@ -71,8 +72,6 @@
 
   <div class="lobby-overlay" id="lobbyOverlay">
 
-    <!-- CREATE OR JOIN -->
-
     <div class="panel" id="connectPanel">
 
       <div class="eyebrow">
@@ -82,14 +81,12 @@
       <h1>GLITCH GUY<br>ONLINE</h1>
 
       <p>
-        Collect 80 data shards with your friends.
-        Create a room or join an existing room using
-        its five-character code.
+        Ten levels. Eighty data shards per level.
+        Two routes per level. Team up with your friends
+        and clear the entire campaign!
       </p>
 
-      <label for="playerName">
-        PLAYER NAME
-      </label>
+      <label for="playerName">PLAYER NAME</label>
 
       <input
         id="playerName"
@@ -140,6 +137,12 @@
 
       <h1>ROOM<br><span id="roomCodeDisplay">-----</span></h1>
 
+      <!-- IMPORTANT: game.js expects this ID -->
+
+      <p id="waitingLevel">
+        LEVEL 1 / 10 — BROKEN CIRCUIT
+      </p>
+
       <p>
         Share this code with your friends.
         The room host can start the run when everyone is ready.
@@ -156,7 +159,7 @@
       </p>
 
       <button class="primary full" id="startRunButton">
-        START RUN
+        START LEVEL 1
       </button>
 
       <button class="secondary full" id="leaveRoomButton">
@@ -168,27 +171,44 @@
   </div>
 
 
-  <!-- GAME COMPLETION -->
+  <!-- LEVEL COMPLETION -->
 
   <div class="overlay hidden" id="gameOverlay">
 
     <div class="panel">
 
-      <div class="eyebrow">
-        DATA RECOVERY COMPLETE
+      <div class="eyebrow" id="completionEyebrow">
+        LEVEL COMPLETE
       </div>
 
-      <h1>ALL DATA<br>RECOVERED</h1>
+      <h1 id="completionTitle">
+        LEVEL<br>CLEARED
+      </h1>
 
       <p id="completionText">
         All 80 data shards have been collected!
       </p>
 
-      <button class="primary full" id="gameAgainButton">
-        RUN IT BACK
+      <!-- IMPORTANT: game.js expects this ID -->
+
+      <button
+        class="primary full hidden"
+        id="nextLevelButton"
+      >
+        NEXT LEVEL
       </button>
 
-      <button class="secondary full" id="gameLeaveButton">
+      <button
+        class="secondary full hidden"
+        id="gameAgainButton"
+      >
+        REPLAY LEVEL
+      </button>
+
+      <button
+        class="secondary full"
+        id="gameLeaveButton"
+      >
         LEAVE ROOM
       </button>
 
@@ -199,7 +219,7 @@
 </section>
 
 
-<!-- TOUCH CONTROLS -->
+<!-- MOBILE CONTROLS -->
 
 <nav class="mobile-controls">
 
@@ -227,9 +247,9 @@
   </span>
 
   <span>
-    <strong>R</strong> RESTART
+    <strong>R</strong> RESTART LEVEL (HOST)
     &nbsp; // &nbsp;
-    ONLINE CO-OP
+    ONLINE CAMPAIGN
   </span>
 
 </footer>
